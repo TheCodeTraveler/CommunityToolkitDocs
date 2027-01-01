@@ -435,12 +435,13 @@ It's generally not necessary to examine the `CurrentState` property when using t
 
 Set the `AudioInterruptionMode` property to choose what a `MediaElement` does to audio that other apps play, for example the user's music. By default, both play together on every platform.
 
+**Desktop and mobile platforms behave differently.** On the mobile platforms, iOS and Android, the mode decides what happens to other apps' audio. On the desktop platforms, Windows and Mac Catalyst, all apps play together whatever the mode: other apps keep playing.
+
 When you don't set a mode, a `MediaElement` uses `MixWithOthers`:
 
 - **iOS:** other apps' audio keeps playing. The lock screen and Control Center don't show your media. See [Lock screen and Control Center controls (Now Playing) missing on iOS or Mac Catalyst](#lock-screen-and-control-center-controls-now-playing-missing-on-ios-or-mac-catalyst).
-- **Mac Catalyst:** other apps' audio keeps playing, in this mode and every other mode. `MediaElement` makes the same audio session calls there as on iOS.
 - **Android:** other apps' audio keeps playing, and the `MediaElement` doesn't take the audio focus.
-- **Windows:** other apps' audio keeps playing.
+- **Windows and Mac Catalyst:** other apps' audio keeps playing, as in every other mode.
 
 Choose another mode when your media needs something else:
 
@@ -451,9 +452,9 @@ Choose another mode when your media needs something else:
 | A video that starts muted and that the user can unmute | `InterruptWhenAudible` |
 
 > [!IMPORTANT]
-> Through CommunityToolkit.Maui.MediaElement v13.0.0, creating a `MediaElement` on iOS stopped the audio of other apps, even if the media was muted or never played. In later releases, both play together unless you set `AudioInterruptionMode`. On Mac Catalyst, the audio session calls changed in the same way, and other apps' audio keeps playing in every mode. If your app needs other audio to stop, or needs lock screen controls, set `DoNotMix`.
+> Through CommunityToolkit.Maui.MediaElement v13.0.0, creating a `MediaElement` on iOS stopped the audio of other apps, even if the media was muted or never played. In later releases, both play together unless you set `AudioInterruptionMode`. On Windows and Mac Catalyst, other apps' audio keeps playing in every mode. If your app needs other audio to stop on iOS, or needs lock screen controls there, set `DoNotMix`.
 
-A muted background video that leaves the user's music alone, and stops it on iOS, Android and Windows once the user unmutes the video, needs `InterruptWhenAudible`:
+A muted background video that leaves the user's music alone, and stops it on iOS and Android once the user unmutes the video, needs `InterruptWhenAudible`:
 
 ```xaml
 <toolkit:MediaElement
@@ -483,24 +484,22 @@ mediaElement.AudioInterruptionMode = AudioInterruptionMode.MixWithOthers;
 The `AudioInterruptionMode` enumeration defines the following members:
 
 - `MixWithOthers` plays the media together with the audio of other apps. This is the default.
-- `DoNotMix` stops the audio of other apps when the media starts to play, even if it's silent. On Windows, only apps with media controls stop. On Mac Catalyst, other apps keep playing.
-- `InterruptWhenAudible` leaves the audio of other apps alone while the media is silent, and stops it as soon as audible media plays. On Windows, only apps with media controls stop. On Mac Catalyst, other apps keep playing.
+- `DoNotMix` stops the audio of other apps on iOS and Android when the media starts to play, even if it's silent.
+- `InterruptWhenAudible` leaves the audio of other apps alone while the media is silent. On iOS and Android, it stops that audio once the media plays and is audible.
 
 The table shows what happens to the audio of other apps:
 
-|Mode  |iOS  |Mac Catalyst  |Android  |Windows  |
-|---------|---------|---------|---------|---------|
-| `MixWithOthers` (default) | Keeps playing | Keeps playing | Keeps playing | Keeps playing |
-| `DoNotMix` | Stops when the media starts to play | Keeps playing | Stops when the media starts to play | Pauses when the media starts to play, in apps with media controls |
-| `InterruptWhenAudible` | Stops when audible media plays | Keeps playing | Stops when audible media plays | Pauses when audible media plays, in apps with media controls |
+|Mode  |iOS and Android (mobile)  |Windows and Mac Catalyst (desktop)  |
+|---------|---------|---------|
+| `MixWithOthers` (default) | Keeps playing | Keeps playing |
+| `DoNotMix` | Stops when the media starts to play | Keeps playing |
+| `InterruptWhenAudible` | Stops once the media plays and is audible | Keeps playing |
 
-Muting the media again doesn't resume the audio that other apps stopped.
-
-On Windows, apps without media controls keep playing. See [Other apps' audio on Windows](#other-apps-audio-on-windows).
+On iOS and Android, muting the media again doesn't resume the audio that other apps stopped.
 
 ### iOS and Mac Catalyst
 
-`MediaElement` makes the same audio session calls on Mac Catalyst as on iOS. On Mac Catalyst, other apps' audio keeps playing in every mode, so what this section says about stopping other apps' audio applies to iOS.
+`MediaElement` makes the same audio session calls on Mac Catalyst as on iOS. On Mac Catalyst, other apps' audio keeps playing in every mode, so what this section says about stopping other apps' audio applies only to iOS.
 
 All `MediaElement`s of an app share one [audio session](https://developer.apple.com/documentation/avfaudio/avaudiosession):
 
@@ -548,16 +547,6 @@ Android tells the app that had the focus to stop, and that app doesn't resume by
 - When the focus is lost for a moment, for example for a phone call, the media stops and `CurrentState` becomes `Paused`. Once the focus comes back, the media plays again and `CurrentState` becomes `Playing`.
 
 Only one player has the audio focus at a time, so a `MediaElement` that takes it also pauses another `MediaElement` that has it. To play both, use `MixWithOthers` for one of them.
-
-### Other apps' audio on Windows
-
-Windows plays the audio of all apps together. When media in `DoNotMix` mode starts to play, or `InterruptWhenAudible` media plays and is audible, `MediaElement` asks the other apps to pause, once for each start:
-
-- It reaches only apps that Windows shows media controls for, such as web browsers. Other apps, such as most games, keep playing.
-- Another .NET MAUI app that uses `MediaElement` is reached only if its media has a title, an artist, or artwork.
-- The paused apps don't resume by themselves when your media ends or its page closes.
-- When another app starts to play while your media plays, both play.
-- `MediaElement`s of the same app don't pause each other.
 
 ### Headphones and other output devices
 
@@ -708,7 +697,7 @@ For more information about using a [`Slider`](xref:Microsoft.Maui.Controls.Slide
 
 |Property  |Type  |Description  |Default Value  |
 |---------|---------|---------|---------|
-| AudioInterruptionMode | `AudioInterruptionMode` | Determines whether the audio of other apps stops or keeps playing. This is a bindable property. See [Share audio with other apps](#share-audio-with-other-apps). | `AudioInterruptionMode.MixWithOthers` |
+| AudioInterruptionMode | `AudioInterruptionMode` | Determines whether the audio of other apps stops or keeps playing on iOS and Android. On Windows and Mac Catalyst, it keeps playing. This is a bindable property. See [Share audio with other apps](#share-audio-with-other-apps). | `AudioInterruptionMode.MixWithOthers` |
 | Aspect | [Aspect](xref:Microsoft.Maui.Aspect) | Determines the scaling mode for the (visual) media that is currently loaded. This is a bindable property. | `Aspect.AspectFit` |
 | CurrentState | `MediaElementState` | Indicates the current status of the control. This is a read-only, bindable property. | `MediaElementState.None` |
 | Duration | `TimeSpan` | Indicates the duration of the currently opened media. This is a read-only, bindable property. | `TimeSpan.Zero` |
