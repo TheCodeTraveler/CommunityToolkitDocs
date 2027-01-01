@@ -438,7 +438,7 @@ Set the `AudioInterruptionMode` property to choose what a `MediaElement` does to
 When you don't set a mode, a `MediaElement` uses `MixWithOthers`:
 
 - **iOS:** other apps' audio keeps playing. The lock screen and Control Center don't show your media. See [Lock screen and Control Center controls (Now Playing) missing on iOS or Mac Catalyst](#lock-screen-and-control-center-controls-now-playing-missing-on-ios-or-mac-catalyst).
-- **Mac Catalyst:** the audio is set up as on iOS. What other apps do there is up to macOS.
+- **Mac Catalyst:** other apps' audio keeps playing, in this mode and every other mode. `MediaElement` makes the same audio session calls there as on iOS.
 - **Android:** other apps' audio keeps playing, and the `MediaElement` doesn't take the audio focus.
 - **Windows:** other apps' audio keeps playing.
 
@@ -451,9 +451,9 @@ Choose another mode when your media needs something else:
 | A video that starts muted and that the user can unmute | `InterruptWhenAudible` |
 
 > [!IMPORTANT]
-> Through CommunityToolkit.Maui.MediaElement v13.0.0, creating a `MediaElement` on iOS stopped the audio of other apps, even if the media was muted or never played. Mac Catalyst used the same audio setup, and there macOS decides what other apps do. In later releases, both play together unless you set `AudioInterruptionMode`. If your app needs other audio to stop, or needs lock screen controls, set `DoNotMix`.
+> Through CommunityToolkit.Maui.MediaElement v13.0.0, creating a `MediaElement` on iOS stopped the audio of other apps, even if the media was muted or never played. In later releases, both play together unless you set `AudioInterruptionMode`. On Mac Catalyst, the audio session calls changed in the same way, and other apps' audio keeps playing in every mode. If your app needs other audio to stop, or needs lock screen controls, set `DoNotMix`.
 
-A muted background video that leaves the user's music alone, and stops it once the user unmutes the video, needs `InterruptWhenAudible`:
+A muted background video that leaves the user's music alone, and stops it on iOS, Android and Windows once the user unmutes the video, needs `InterruptWhenAudible`:
 
 ```xaml
 <toolkit:MediaElement
@@ -483,16 +483,16 @@ mediaElement.AudioInterruptionMode = AudioInterruptionMode.MixWithOthers;
 The `AudioInterruptionMode` enumeration defines the following members:
 
 - `MixWithOthers` plays the media together with the audio of other apps. This is the default.
-- `DoNotMix` stops the audio of other apps when the media starts to play, even if it's silent. On Windows, only apps with media controls stop.
-- `InterruptWhenAudible` leaves the audio of other apps alone while the media is silent, and stops it as soon as audible media plays. On Windows, only apps with media controls stop.
+- `DoNotMix` stops the audio of other apps when the media starts to play, even if it's silent. On Windows, only apps with media controls stop. On Mac Catalyst, other apps keep playing.
+- `InterruptWhenAudible` leaves the audio of other apps alone while the media is silent, and stops it as soon as audible media plays. On Windows, only apps with media controls stop. On Mac Catalyst, other apps keep playing.
 
 The table shows what happens to the audio of other apps:
 
-|Mode  |iOS  |Android  |Windows  |
-|---------|---------|---------|---------|
-| `MixWithOthers` (default) | Keeps playing | Keeps playing | Keeps playing |
-| `DoNotMix` | Stops when the media starts to play | Stops when the media starts to play | Pauses when the media starts to play, in apps with media controls |
-| `InterruptWhenAudible` | Stops when audible media plays | Stops when audible media plays | Pauses when audible media plays, in apps with media controls |
+|Mode  |iOS  |Mac Catalyst  |Android  |Windows  |
+|---------|---------|---------|---------|---------|
+| `MixWithOthers` (default) | Keeps playing | Keeps playing | Keeps playing | Keeps playing |
+| `DoNotMix` | Stops when the media starts to play | Keeps playing | Stops when the media starts to play | Pauses when the media starts to play, in apps with media controls |
+| `InterruptWhenAudible` | Stops when audible media plays | Keeps playing | Stops when audible media plays | Pauses when audible media plays, in apps with media controls |
 
 Muting the media again doesn't resume the audio that other apps stopped.
 
@@ -500,16 +500,16 @@ On Windows, apps without media controls keep playing. See [Other apps' audio on 
 
 ### iOS and Mac Catalyst
 
-`MediaElement` sets up the audio on Mac Catalyst in the same way as on iOS. Whether that stops the audio of other apps there is up to macOS.
+`MediaElement` makes the same audio session calls on Mac Catalyst as on iOS. On Mac Catalyst, other apps' audio keeps playing in every mode, so what this section says about stopping other apps' audio applies to iOS.
 
 All `MediaElement`s of an app share one [audio session](https://developer.apple.com/documentation/avfaudio/avaudiosession):
 
 - The `MediaElement`s that play decide the session together. `DoNotMix` and an audible `InterruptWhenAudible` win over `MixWithOthers`, which wins over a silent `InterruptWhenAudible`. When one pauses, ends or is closed, those that still play decide again. When one that stops other apps' audio is closed, the mode of media that waits on another page applies again.
 - No mode stops other apps' audio before playback starts, so opening a page with paused media doesn't stop it. While the media is paused, changing the mode, `ShouldMute` or `Volume` doesn't stop other apps' audio until the media plays.
-- Pausing or muting the media doesn't give the audio back to other apps, and neither does calling `Dispose` on the `MediaElement`. The apps that were stopped are told that they can resume once the handler of every `MediaElement` that has played is disconnected. For example, call `mediaElement.Handler?.DisconnectHandler()` when the user leaves the page for good.
+- Pausing or muting the media doesn't give the audio back to other apps, and neither does calling `Dispose` on the `MediaElement`. On iOS, the apps that were stopped are told that they can resume once the handler of every `MediaElement` that has played is disconnected. For example, call `mediaElement.Handler?.DisconnectHandler()` when the user leaves the page for good.
 - While `InterruptWhenAudible` media is silent, the session of the whole app can be in Apple's `Ambient` category. On iOS, Silent mode and locking the screen then silence all of the app's audio. For background playback and picture-in-picture, prefer another mode.
 - On iOS, media that lets other apps' audio play has no lock screen controls. On Mac Catalyst the same may apply. See [Lock screen and Control Center controls (Now Playing) missing on iOS or Mac Catalyst](#lock-screen-and-control-center-controls-now-playing-missing-on-ios-or-mac-catalyst).
-- If your app changes the category of the audio session after it created a `MediaElement`, for example to record audio, playing or unmuting the media leaves that category in place, and it then decides whether other apps' audio stops. Changing `AudioInterruptionMode` replaces it, at the latest when the media plays again. Only a change between `DoNotMix` and an audible `InterruptWhenAudible` leaves it in place, because both use the same category. A category that was set before the `MediaElement` was created is replaced, at the latest when the media starts to play.
+- If your app changes the category of the audio session after it created a `MediaElement`, for example to record audio, playing or unmuting the media leaves that category in place, and on iOS it then decides whether other apps' audio stops. Changing `AudioInterruptionMode` replaces it, at the latest when the media plays again. Only a change between `DoNotMix` and an audible `InterruptWhenAudible` leaves it in place, because both use the same category. A category that was set before the `MediaElement` was created is replaced, at the latest when the media starts to play.
 
 ### Lock screen and Control Center controls (Now Playing) missing on iOS or Mac Catalyst
 
@@ -525,7 +525,7 @@ The reason: `MixWithOthers` plays your media together with other apps' audio, an
 mediaElement.AudioInterruptionMode = AudioInterruptionMode.DoNotMix;
 ```
 
-`DoNotMix` stops the audio of other apps when the media starts to play, on Android too. To set it only on iOS and Mac Catalyst:
+`DoNotMix` stops the audio of other apps when the media starts to play, on iOS and on Android. To set it only on iOS and Mac Catalyst:
 
 ```csharp
 if (OperatingSystem.IsIOS())
@@ -536,7 +536,7 @@ if (OperatingSystem.IsIOS())
 
 `OperatingSystem.IsIOS()` is `true` on Mac Catalyst too. With `InterruptWhenAudible`, iOS shows the controls only while the media is audible.
 
-Media that lets other apps' audio play can also hide the controls of media that was paused before, as soon as its `MediaElement` is created. This lasts until media that stops other apps' audio plays. To keep playing while the screen is locked, the app also needs the `audio` background mode. See [Platform specific initialization](#platform-specific-initialization).
+On iOS, media that lets other apps' audio play can also hide the controls of media that was paused before, as soon as its `MediaElement` is created. This lasts until media that stops other apps' audio plays. To keep playing while the screen is locked, the app also needs the `audio` background mode. See [Platform specific initialization](#platform-specific-initialization).
 
 ### Android
 
