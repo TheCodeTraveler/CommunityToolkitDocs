@@ -166,7 +166,7 @@ A `MediaElement` can show rich media notifications on Android, iOS, Mac Catalyst
 1. Enable background video playback by setting the `isAndroidForegroundServiceEnabled` parameter to `true` when calling the `UseMauiCommunityToolkitMediaElement` method in *MauiProgram.cs*. Refer to the **Initializing the package** section above for more information.
 2. Platform specific setup as described in the [Platform specific initialization](#platform-specific-initialization) section.
 3. Set the `MetadataTitle`, `MetadataArtist`, and `MetadataArtworkUrl` properties to provide metadata for the media that is playing as described in the [Using Metadata](#using-metadata) section.
-4. Set `AudioInterruptionMode` to `DoNotMix` for the lock screen and Control Center on iOS and Mac Catalyst. With the default mode, the controls may be missing. See [Lock screen and Control Center controls (Now Playing) missing on iOS or Mac Catalyst](#lock-screen-and-control-center-controls-now-playing-missing-on-ios-or-mac-catalyst).
+4. Set `AudioInterruptionMode` to `DoNotMix` for the lock screen and Control Center on iOS and Mac Catalyst. With the default mode, the controls don't show on iOS, and on Mac Catalyst the same may apply. See [Lock screen and Control Center controls (Now Playing) missing on iOS or Mac Catalyst](#lock-screen-and-control-center-controls-now-playing-missing-on-ios-or-mac-catalyst).
 
 ### Foreground service on Android
 To enable background playback on Android, set the `isAndroidForegroundServiceEnabled` parameter to `true` when calling the `UseMauiCommunityToolkitMediaElement` method in *MauiProgram.cs*. When you pass the constant `true`, the toolkit automatically adds the required Android manifest entries for the foreground service and notifications, so you don't need to add permissions to *AndroidManifest.xml*.
@@ -185,7 +185,7 @@ If Android refuses to start the foreground service while a `Source` is applied, 
 ### Using Metadata
 
 > [!IMPORTANT]
-> On iOS and Mac Catalyst, the default mode, `MixWithOthers`, may keep this metadata off the lock screen and out of Control Center. Set `AudioInterruptionMode` to `DoNotMix`. See [Lock screen and Control Center controls (Now Playing) missing on iOS or Mac Catalyst](#lock-screen-and-control-center-controls-now-playing-missing-on-ios-or-mac-catalyst).
+> On iOS, the default mode, `MixWithOthers`, doesn't show this metadata on the lock screen or in Control Center, because Apple leaves out apps whose audio mixes. On Mac Catalyst the same may apply. Set `AudioInterruptionMode` to `DoNotMix`. See [Lock screen and Control Center controls (Now Playing) missing on iOS or Mac Catalyst](#lock-screen-and-control-center-controls-now-playing-missing-on-ios-or-mac-catalyst).
 
 A `MediaElement` can use metadata for `MediaElement.MetadataTitle`, `MediaElement.MetadataArtist` and `MediaElement.MetadataArtworkUrl`. You can set
 the title or artist to show what is currently playing on lockscreen controls for Windows, Mac Catalyst, iOS, and Android. You can set a local or 
@@ -437,7 +437,7 @@ Set the `AudioInterruptionMode` property to choose what a `MediaElement` does to
 
 When you don't set a mode, a `MediaElement` uses `MixWithOthers`:
 
-- **iOS:** other apps' audio keeps playing. The lock screen and Control Center may not show your media. See [Lock screen and Control Center controls (Now Playing) missing on iOS or Mac Catalyst](#lock-screen-and-control-center-controls-now-playing-missing-on-ios-or-mac-catalyst).
+- **iOS:** other apps' audio keeps playing. The lock screen and Control Center don't show your media. See [Lock screen and Control Center controls (Now Playing) missing on iOS or Mac Catalyst](#lock-screen-and-control-center-controls-now-playing-missing-on-ios-or-mac-catalyst).
 - **Mac Catalyst:** the audio is set up as on iOS. What other apps do there is up to macOS.
 - **Android:** other apps' audio keeps playing, and the `MediaElement` doesn't take the audio focus.
 - **Windows:** other apps' audio keeps playing.
@@ -483,20 +483,20 @@ mediaElement.AudioInterruptionMode = AudioInterruptionMode.MixWithOthers;
 The `AudioInterruptionMode` enumeration defines the following members:
 
 - `MixWithOthers` plays the media together with the audio of other apps. This is the default.
-- `DoNotMix` stops the audio of other apps on iOS and Android when the media starts to play, even if it's silent.
-- `InterruptWhenAudible` leaves the audio of other apps alone while the media is silent. On iOS and Android, it stops that audio as soon as audible media plays.
+- `DoNotMix` stops the audio of other apps when the media starts to play, even if it's silent. On Windows, only apps with media controls stop.
+- `InterruptWhenAudible` leaves the audio of other apps alone while the media is silent, and stops it as soon as audible media plays. On Windows, only apps with media controls stop.
 
 The table shows what happens to the audio of other apps:
 
 |Mode  |iOS  |Android  |Windows  |
 |---------|---------|---------|---------|
 | `MixWithOthers` (default) | Keeps playing | Keeps playing | Keeps playing |
-| `DoNotMix` | Stops when the media starts to play | Stops when the media starts to play | Keeps playing |
-| `InterruptWhenAudible` | Stops when audible media plays | Stops when audible media plays | Keeps playing |
+| `DoNotMix` | Stops when the media starts to play | Stops when the media starts to play | Pauses when the media starts to play, in apps with media controls |
+| `InterruptWhenAudible` | Stops when audible media plays | Stops when audible media plays | Pauses when audible media plays, in apps with media controls |
 
 Muting the media again doesn't resume the audio that other apps stopped.
 
-On Windows, no mode stops the audio of other apps.
+On Windows, apps without media controls keep playing. See [Other apps' audio on Windows](#other-apps-audio-on-windows).
 
 ### iOS and Mac Catalyst
 
@@ -508,12 +508,12 @@ All `MediaElement`s of an app share one [audio session](https://developer.apple.
 - No mode stops other apps' audio before playback starts, so opening a page with paused media doesn't stop it. While the media is paused, changing the mode, `ShouldMute` or `Volume` doesn't stop other apps' audio until the media plays.
 - Pausing or muting the media doesn't give the audio back to other apps, and neither does calling `Dispose` on the `MediaElement`. The apps that were stopped are told that they can resume once the handler of every `MediaElement` that has played is disconnected. For example, call `mediaElement.Handler?.DisconnectHandler()` when the user leaves the page for good.
 - While `InterruptWhenAudible` media is silent, the session of the whole app can be in Apple's `Ambient` category. On iOS, Silent mode and locking the screen then silence all of the app's audio. For background playback and picture-in-picture, prefer another mode.
-- Media that lets other apps' audio play may have no lock screen controls. See [Lock screen and Control Center controls (Now Playing) missing on iOS or Mac Catalyst](#lock-screen-and-control-center-controls-now-playing-missing-on-ios-or-mac-catalyst).
+- On iOS, media that lets other apps' audio play has no lock screen controls. On Mac Catalyst the same may apply. See [Lock screen and Control Center controls (Now Playing) missing on iOS or Mac Catalyst](#lock-screen-and-control-center-controls-now-playing-missing-on-ios-or-mac-catalyst).
 - If your app changes the category of the audio session after it created a `MediaElement`, for example to record audio, playing or unmuting the media leaves that category in place, and it then decides whether other apps' audio stops. Changing `AudioInterruptionMode` replaces it, at the latest when the media plays again. Only a change between `DoNotMix` and an audible `InterruptWhenAudible` leaves it in place, because both use the same category. A category that was set before the `MediaElement` was created is replaced, at the latest when the media starts to play.
 
 ### Lock screen and Control Center controls (Now Playing) missing on iOS or Mac Catalyst
 
-If your app's lock screen controls, Control Center controls or Now Playing title and artwork are missing on iOS or Mac Catalyst, check `AudioInterruptionMode`. With the default mode, `MixWithOthers`, they may not appear, even though you set `MetadataTitle`, `MetadataArtist` or the artwork. Headset buttons may not reach the media either.
+If your app's lock screen controls, Control Center controls or Now Playing title and artwork are missing on iOS or Mac Catalyst, check `AudioInterruptionMode`. With the default mode, `MixWithOthers`, they don't appear on iOS, even though you set `MetadataTitle`, `MetadataArtist` or the artwork. On Mac Catalyst the same may apply. Headset buttons may not reach the media either.
 
 The reason: `MixWithOthers` plays your media together with other apps' audio, and Apple [leaves out audio that mixes](https://developer.apple.com/videos/play/wwdc2022/110338/) when it chooses the Now Playing app. Set `DoNotMix` for media that needs the controls:
 
@@ -534,7 +534,7 @@ if (OperatingSystem.IsIOS())
 }
 ```
 
-`OperatingSystem.IsIOS()` is `true` on Mac Catalyst too. With `InterruptWhenAudible`, iOS can show the controls only while the media is audible.
+`OperatingSystem.IsIOS()` is `true` on Mac Catalyst too. With `InterruptWhenAudible`, iOS shows the controls only while the media is audible.
 
 Media that lets other apps' audio play can also hide the controls of media that was paused before, as soon as its `MediaElement` is created. This lasts until media that stops other apps' audio plays. To keep playing while the screen is locked, the app also needs the `audio` background mode. See [Platform specific initialization](#platform-specific-initialization).
 
@@ -548,6 +548,16 @@ Android tells the app that had the focus to stop, and that app doesn't resume by
 - When the focus is lost for a moment, for example for a phone call, the media stops and `CurrentState` becomes `Paused`. Once the focus comes back, the media plays again and `CurrentState` becomes `Playing`.
 
 Only one player has the audio focus at a time, so a `MediaElement` that takes it also pauses another `MediaElement` that has it. To play both, use `MixWithOthers` for one of them.
+
+### Other apps' audio on Windows
+
+Windows plays the audio of all apps together. When media in `DoNotMix` mode starts to play, or `InterruptWhenAudible` media plays and is audible, `MediaElement` asks the other apps to pause, once for each start:
+
+- It reaches only apps that Windows shows media controls for, such as web browsers. Other apps, such as most games, keep playing.
+- Another .NET MAUI app that uses `MediaElement` is reached only if its media has a title, an artist, or artwork.
+- The paused apps don't resume by themselves when your media ends or its page closes.
+- When another app starts to play while your media plays, both play.
+- `MediaElement`s of the same app don't pause each other.
 
 ### Headphones and other output devices
 
@@ -714,9 +724,9 @@ For more information about using a [`Slider`](xref:Microsoft.Maui.Controls.Slide
 | MediaHeight | `int` | The height of the loaded media in pixels. This is a read-only, bindable property. Not reported for non-visual media and might not always be populated on iOS/macOS for live streamed content. | `0` |
 | MediaWidth | `int` | The width of the loaded media in pixels. This is a read-only, bindable property. Not reported for non-visual media and might not always be populated on iOS/macOS for live streamed content. | `0` |
 | Volume | `double` | Determines the media's volume, which is represented on a linear scale between 0 and 1. This is a bindable property with two-way binding. | `1` |
-| MetadataTitle | `string` | The title of the media, which the media controls of the platform show, for example on the lock screen. This is a bindable property. On iOS and Mac Catalyst, it may need `DoNotMix`: see [Lock screen and Control Center controls](#lock-screen-and-control-center-controls-now-playing-missing-on-ios-or-mac-catalyst). See [Using Metadata](#using-metadata). | `""` |
-| MetadataArtist | `string` | The artist of the media, which the media controls of the platform show, for example on the lock screen. This is a bindable property. On iOS and Mac Catalyst, it may need `DoNotMix`: see [Lock screen and Control Center controls](#lock-screen-and-control-center-controls-now-playing-missing-on-ios-or-mac-catalyst). See [Using Metadata](#using-metadata). | `""` |
-| MetadataArtworkUrl | `string` | The URL of the artwork of the media, which the media controls of the platform show, for example on the lock screen. This is a bindable property. On iOS and Mac Catalyst, it may need `DoNotMix`: see [Lock screen and Control Center controls](#lock-screen-and-control-center-controls-now-playing-missing-on-ios-or-mac-catalyst). See [Using Metadata](#using-metadata). | `""` |
+| MetadataTitle | `string` | The title of the media, which the media controls of the platform show, for example on the lock screen. This is a bindable property. On iOS, it shows there only with a mode that stops other apps' audio, such as `DoNotMix`, and on Mac Catalyst the same may apply: see [Lock screen and Control Center controls](#lock-screen-and-control-center-controls-now-playing-missing-on-ios-or-mac-catalyst). See [Using Metadata](#using-metadata). | `""` |
+| MetadataArtist | `string` | The artist of the media, which the media controls of the platform show, for example on the lock screen. This is a bindable property. On iOS, it shows there only with a mode that stops other apps' audio, such as `DoNotMix`, and on Mac Catalyst the same may apply: see [Lock screen and Control Center controls](#lock-screen-and-control-center-controls-now-playing-missing-on-ios-or-mac-catalyst). See [Using Metadata](#using-metadata). | `""` |
+| MetadataArtworkUrl | `string` | The URL of the artwork of the media, which the media controls of the platform show, for example on the lock screen. This is a bindable property. On iOS, it shows there only with a mode that stops other apps' audio, such as `DoNotMix`, and on Mac Catalyst the same may apply: see [Lock screen and Control Center controls](#lock-screen-and-control-center-controls-now-playing-missing-on-ios-or-mac-catalyst). See [Using Metadata](#using-metadata). | `""` |
 | AndroidViewType | `AndroidViewType` | Android only. The view that shows the video. Set it in C# when you create the `MediaElement`. | The value of `SetDefaultAndroidViewType`, otherwise `AndroidViewType.SurfaceView` |
 | IsAndroidForegroundServiceEnabled | `bool` | Android only. Whether this `MediaElement` uses the foreground service. Set it in C# when you create the `MediaElement`. | The value passed to `UseMauiCommunityToolkitMediaElement` |
 
